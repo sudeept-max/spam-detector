@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Spam Detector — Supervised Learning</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="wrapper">
+    <header class="header">
+      <h1>Spam Detector</h1>
+      <p class="tagline">Supervised learning &amp; text preprocessing</p>
+    </header>
+
+    <main class="main">
+      <section class="card input-card">
+        <label for="message">Message to check</label>
+        <textarea id="message" name="message" rows="5" placeholder="Paste or type a message (SMS, email, etc.)…"></textarea>
+        <div class="actions">
+          <button type="button" id="classify" class="btn btn-primary">Classify</button>
+          <button type="button" id="clear" class="btn btn-ghost">Clear</button>
+        </div>
+      </section>
+
+      <section class="card result-card" id="result-card" aria-live="polite" hidden>
+        <h2>Result</h2>
+        <div class="result-badge" id="result-badge"></div>
+        <p class="confidence" id="confidence"></p>
+        <details class="processed-details">
+          <summary>Preprocessed text</summary>
+          <pre id="processed-text" class="processed-text"></pre>
+        </details>
+      </section>
+
+      <section class="card error-card" id="error-card" hidden>
+        <p class="error-message" id="error-message"></p>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <p>Uses TF-IDF + Multinomial Naive Bayes on preprocessed text (tokenization, stop words, stemming).</p>
+    </footer>
+  </div>
+  <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
