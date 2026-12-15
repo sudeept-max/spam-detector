@@ -1,11 +1,14 @@
-# Deploy to Render.com to get a public link (share on WhatsApp)
-# Use: Connect your GitHub repo at https://render.com → New → Web Service → pick this repo
+# One-click deploy on Render: https://dashboard.render.com/select-repo?type=web
 services:
   - type: web
-    name: spam-detector
+    name: spamshield
     env: python
-    buildCommand: pip install -r requirements.txt
-    startCommand: python train_model.py && gunicorn app:app -b 0.0.0.0:$PORT
+    plan: free
+    buildCommand: pip install -r requirements.txt && python -m spamshield.cli train --folds 3
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
     envVars:
       - key: PYTHON_VERSION
-        value: 3.11.0
+        value: 3.12.0
+      - key: PYTHONUNBUFFERED
+        value: "1"

@@ -1,70 +1,152 @@
-# Spam Message Detector
+# SpamShield
 
-A web app that detects spam messages using **supervised learning** and **text preprocessing**. Built with Flask, scikit-learn, and NLTK.
+[![CI](https://github.com/sudeept-max/spam-detector/actions/workflows/ci.yml/badge.svg)](https://github.com/sudeept-max/spam-detector/actions/workflows/ci.yml)
+[![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-## Features
+A spam/ham classifier for SMS with a REST API, a CLI and a small dashboard. The part I care about most: every prediction comes with the words and signals that caused it, so you can sanity-check the model instead of trusting a score.
 
-- **Text preprocessing**: lowercasing, URL/email removal, punctuation stripping, tokenization, stop-word removal, Porter stemming
-- **Model**: TF-IDF vectorization + Multinomial Naive Bayes (trained on UCI SMS Spam Collection)
-- **Web UI**: Single-page interface to paste a message and get a spam/ham classification with confidence
+The project started as a Flask demo with 132 sample messages. This version retrains on the full UCI SMS Spam Collection, compares three models, tunes the decision threshold out-of-fold, and ships the same pipeline behind the API, CLI and UI.
 
-## Setup
+## Results
 
-1. Create a virtual environment (recommended):
+Training data: 5,158 unique messages after cleaning (642 spam, 4,516 ham). Stratified 80/20 split, `random_state=42`. The test set was used once, after model selection and threshold tuning.
 
-   ```bash
-   python3 -m venv venv
-   source venv/bin/activate   # Windows: venv\Scripts\activate
-   ```
+| Model | 5-fold CV F1 | CV ROC-AUC |
+| --- | ---: | ---: |
+| **Multinomial Naive Bayes** (selected) | **0.9524 ± 0.0181** | 0.9879 |
+| Logistic Regression | 0.9490 ± 0.0175 | **0.9929** |
+| Complement Naive Bayes | 0.9363 ± 0.0167 | 0.9879 |
 
-2. Install dependencies:
+Held-out test set:
 
-   ```bash
-   pip install -r requirements.txt
-   ```
+| Accuracy | Precision | Recall | F1 | ROC-AUC | PR-AUC |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 0.9913 | 0.9917 | 0.9375 | **0.9639** | **0.9939** | 0.9787 |
 
-3. Train the model (uses built-in `data/sms_spam.csv`; no download required):
+Confusion matrix: `[[903, 1], [8, 120]]` (rows ham/spam, columns predicted ham/spam). Logistic Regression had the best ROC-AUC but NB won on the F1 metric used for selection. Full report is written to `artifacts/metrics.json` when you train.
 
-   ```bash
-   python train_model.py
-   ```
+## How it works
 
-   On first run, the app will also train automatically if `model.joblib` is missing. To use the full UCI SMS dataset instead, delete `data/sms_spam.csv` and run `train_model.py` again (it will download the dataset).
-
-## Run
-
-```bash
-python app.py
+```mermaid
+flowchart LR
+    A[Raw SMS] --> B[Lowercase + sentinel tokens<br/>for links, emails, phones, amounts]
+    B --> C1[Word TF-IDF 1-2 grams]
+    B --> C2[Character TF-IDF 3-5 grams]
+    A --> C3[16 numeric spam signals]
+    C1 --> D[Feature union]
+    C2 --> D
+    C3 --> D
+    D --> E[Classifier chosen by CV]
+    E --> F[Tuned threshold]
+    F --> G[Verdict + feature attribution]
+    G --> H[API / CLI / dashboard]
 ```
 
-Open [http://127.0.0.1:5000](http://127.0.0.1:5000), paste a message, and click **Classify**.
+Replacing URLs and phone numbers with tokens instead of deleting them matters: the model learns that `phonetoken` and `urltoken` are suspicious, without memorizing individual numbers.
 
-## Run on mobile & share via WhatsApp
+Character n-grams help with misspellings like `frree` or `w1n`. The numeric signals cover things TF-IDF misses, such as uppercase ratio, repeated punctuation and urgency words.
 
-**Same WiFi (phone + computer):**
+All fitted components live inside one `sklearn.Pipeline`. The saved bundle is the single source of truth for the API and CLI, which removes training/serving skew.
 
-1. Start the app: `python app.py`
-2. In the terminal you’ll see a line like: `Open on your phone (same WiFi):  http://192.168.1.x:5000`
-3. **Send that link to yourself on WhatsApp** (e.g. in a chat or “Message yourself”).
-4. On your phone, open the chat, tap the link, and the Spam Detector will open in the browser. You can paste a message and tap **Classify**.
+## Run it
 
-**Requirements:** Phone and computer must be on the **same Wi‑Fi**. Keep the terminal (and app) running on the computer while you use it on the phone.
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt
 
-**Use from anywhere (optional):** To get a link that works from any network (and that you can share with others on WhatsApp), deploy the app to a free host (e.g. [Render](https://render.com), [Railway](https://railway.app), or [PythonAnywhere](https://www.pythonanywhere.com)) and share the public URL.
+python -m spamshield.cli train     # writes artifacts/model.joblib + metrics.json
+python -m spamshield.cli serve     # http://localhost:8000
+```
+
+The API trains on first use if the artifact is missing. For a container:
+
+```bash
+docker build -t spamshield .
+docker run --rm -p 8000:8000 spamshield
+```
+
+`render.yaml` and `Procfile` are included for PaaS deploys. Build with `pip install -r requirements.txt && python -m spamshield.cli train`, start with `uvicorn app.main:app --host 0.0.0.0 --port $PORT`.
 
 ## API
 
-- **POST /predict**  
-  Body: `{ "message": "Your text here" }`  
-  Returns: `{ "label": "spam"|"ham", "confidence": 0.95, "processed": "..." }`
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| `GET` | `/` | Dashboard |
+| `POST` | `/predict` | Classify one message |
+| `POST` | `/predict/batch` | Classify 1–100 messages |
+| `GET` | `/health` | Model status |
+| `GET` | `/model` | Dataset, CV and test metrics |
+| `GET` | `/docs` | Swagger UI |
 
-## Project layout
+```bash
+curl -X POST http://localhost:8000/predict \
+  -H 'Content-Type: application/json' \
+  -d '{"message": "Congratulations! You won a free prize. Call 09001234567 now."}'
+```
 
-- `app.py` — Flask app and `/predict` endpoint
-- `text_preprocessing.py` — NLTK-based preprocessing pipeline
-- `train_model.py` — Dataset download, preprocessing, TF-IDF + Naive Bayes training
-- `templates/index.html` — Frontend page
-- `static/style.css`, `static/script.js` — Styling and classify/clear logic
-- `data/sms_spam.csv` — Created automatically from downloaded UCI SMS dataset (TSV)
-- `model.joblib` — Saved pipeline (created when you run `train_model.py` or on first app run)
-# spam-detector
+```json
+{
+  "label": "spam",
+  "spam_score": 0.9998,
+  "confidence": 0.9998,
+  "risk": "high",
+  "threshold": 0.5152,
+  "normalized_text": "congratulations you won a free prize call phonetoken now",
+  "signals": { "url_count": 0.0, "phone_count": 1.0, "reward_words": 0.667 },
+  "explanation": [
+    { "feature": "phone count", "weight": 2.908, "direction": "spam" },
+    { "feature": "prize", "weight": 1.125, "direction": "spam" }
+  ],
+  "model_name": "Multinomial Naive Bayes",
+  "model_version": "1.0.0",
+  "request_id": "…",
+  "latency_ms": 1.42
+}
+```
+
+`threshold` can be overridden per request (0–1) if you want fewer false positives or fewer missed spam messages.
+
+## CLI
+
+```bash
+python -m spamshield.cli train
+python -m spamshield.cli predict "You won a prize!"
+python -m spamshield.cli predict "..." --json
+python -m spamshield.cli info
+```
+
+## Tests
+
+```bash
+pytest -q    # 16 tests; trains a tiny model fixture, no network needed
+ruff check .
+```
+
+CI runs lint and tests on Python 3.10–3.13, plus a training job that fails the build if F1 < 0.90 or ROC-AUC < 0.95.
+
+## Layout
+
+```text
+spam-detector/
+├── app/                     FastAPI app, request schemas, dashboard
+├── spamshield/              Features, training, inference, CLI
+├── tests/                   Unit and API tests
+├── data/sms_spam.csv        Bundled UCI dataset
+├── artifacts/               Generated model + metrics (gitignored)
+├── MODEL_CARD.md            Data, methodology, limitations
+├── Dockerfile               Model baked into the image
+└── .github/workflows/ci.yml Lint, tests and quality gate
+```
+
+## Known limitations
+
+English SMS only. The dataset is from 2011–2013, so newer phishing patterns may be missed. Scores are not guaranteed calibrated probabilities. Do not use this for consequential decisions about people without human review. More detail in [MODEL_CARD.md](MODEL_CARD.md).
+
+## Data
+
+UCI SMS Spam Collection (Almeida & Gomes, 2011), via the public PyCon 2016 tutorial mirror.
+
+## License
+
+MIT — see [LICENSE](LICENSE).

@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="SpamShield — explainable SMS spam detection powered by machine learning.">
+  <title>SpamShield — Explainable SMS Spam Detection</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%9B%A1%EF%B8%8F%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="glow glow-one"></div>
+  <div class="glow glow-two"></div>
+
+  <header class="site-header">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+          <path d="m9 12 2 2 4-4"></path>
+        </svg>
+      </span>
+      <span>Spam<span class="brand-accent">Shield</span></span>
+    </a>
+    <nav>
+      <a href="#how-it-works">How it works</a>
+      <a href="/docs">API docs</a>
+      <a class="nav-cta" href="https://github.com/sudeept-max/spam-detector" target="_blank" rel="noreferrer">GitHub ↗</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="eyebrow"><span class="pulse"></span> UCI SMS dataset · 0.964 test F1 · MIT licensed</div>
+      <h1>SMS spam detection<br>you can <em>inspect.</em></h1>
+      <p class="hero-copy">Paste a message to get a verdict, a spam score, and the specific words and signals that led to it.</p>
+      <div class="hero-stats" id="hero-stats">
+        <div class="stat"><strong>—</strong><span>test F1</span></div>
+        <div class="stat"><strong>—</strong><span>ROC-AUC</span></div>
+        <div class="stat"><strong>—</strong><span>training messages</span></div>
+      </div>
+    </section>
+
+    <section class="workspace" aria-label="Spam analysis workspace">
+      <div class="workspace-head">
+        <div class="tabs" role="tablist">
+          <button class="tab active" id="tab-single" role="tab" aria-selected="true">Single message</button>
+          <button class="tab" id="tab-batch" role="tab" aria-selected="false">Batch analysis</button>
+        </div>
+        <div class="status" id="model-status"><span class="status-dot"></span> Checking model…</div>
+      </div>
+
+      <div class="panel" id="panel-single">
+        <label class="input-label" for="message">Message to analyze</label>
+        <div class="textarea-wrap">
+          <textarea id="message" maxlength="10000" placeholder="Paste a message here, e.g.  Congratulations! You've won a free prize. Call 09001234567 now to claim…" spellcheck="false"></textarea>
+          <span class="char-count" id="char-count">0 / 10,000</span>
+        </div>
+        <div class="samples">
+          <span>Try:</span>
+          <button class="sample" data-sample="Congratulations! You have won a FREE prize worth $1000. Call 09001234567 now to claim your reward.">Prize scam</button>
+          <button class="sample" data-sample="Hey, are we still on for lunch tomorrow? I'll be near the office around 1 pm.">Normal chat</button>
+          <button class="sample" data-sample="URGENT: Your bank account will be suspended. Click http://secure-verify.example.com to update your password immediately.">Phishing link</button>
+        </div>
+        <div class="actions">
+          <button class="primary" id="analyze">Analyze message <span aria-hidden="true">→</span></button>
+          <button class="ghost" id="clear">Clear</button>
+          <span class="hint">Ctrl / ⌘ + Enter to analyze</span>
+        </div>
+        <div class="alert" id="alert" hidden></div>
+        <div id="result" class="result" hidden></div>
+      </div>
+
+      <div class="panel" id="panel-batch" hidden>
+        <label class="input-label" for="batch">One message per line (up to 100)</label>
+        <div class="textarea-wrap">
+          <textarea id="batch" rows="8" placeholder="Congratulations! You won a free gift. Call now.&#10;Hey, see you at 6?&#10;URGENT: click here to verify your account"></textarea>
+        </div>
+        <div class="actions">
+          <button class="primary" id="analyze-batch">Analyze all <span aria-hidden="true">→</span></button>
+          <span class="hint" id="batch-count">0 messages</span>
+        </div>
+        <div class="alert" id="batch-alert" hidden></div>
+        <div id="batch-result" class="result" hidden></div>
+      </div>
+    </section>
+
+    <section class="explain" id="how-it-works">
+      <div class="section-head">
+        <span class="kicker">UNDER THE HOOD</span>
+        <h2>What is in this repository</h2>
+        <p>The same fitted pipeline backs the UI, CLI and REST API, so a prediction can be reproduced from the command line.</p>
+      </div>
+      <div class="feature-grid">
+        <article class="feature-card">
+          <div class="feature-icon">🧹</div>
+          <h3>Signal-preserving cleanup</h3>
+          <p>URLs, phone numbers, amounts and emails become learnable tokens instead of being thrown away.</p>
+        </article>
+        <article class="feature-card">
+          <div class="feature-icon">🔤</div>
+          <h3>Hybrid features</h3>
+          <p>Word and character TF-IDF n-grams capture both vocabulary and obfuscated spellings.</p>
+        </article>
+        <article class="feature-card">
+          <div class="feature-icon">📊</div>
+          <h3>Model selection</h3>
+          <p>Three classifiers are compared with 5-fold stratified cross-validation; F1 picks the winner.</p>
+        </article>
+        <article class="feature-card">
+          <div class="feature-icon">🔍</div>
+          <h3>Explainable output</h3>
+          <p>Feature attribution surfaces the specific words and signals pushing a message toward spam.</p>
+        </article>
+      </div>
+      <div class="model-card" id="model-card">
+        <div class="model-card-head">
+          <h3>Model report</h3>
+          <span id="model-badge" class="badge">—</span>
+        </div>
+        <div id="model-report" class="model-report"><p class="muted">Loading model metadata…</p></div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span>SpamShield · MIT licensed</span>
+    <span>scikit-learn · FastAPI · UCI SMS Spam Collection</span>
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

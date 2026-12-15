@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+      - name: Lint
+        run: ruff check .
+      - name: Run tests
+        run: pytest -q
+
+  training-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Train on bundled dataset
+        run: python -m spamshield.cli train --folds 3
+      - name: Assert quality gate
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          metrics = json.loads(Path("artifacts/metrics.json").read_text())
+          f1 = metrics["test_metrics"]["f1"]
+          roc_auc = metrics["test_metrics"]["roc_auc"]
+          print(f"F1={f1} ROC-AUC={roc_auc}")
+          assert f1 >= 0.90, f"F1 below quality gate: {f1}"
+          assert roc_auc >= 0.95, f"ROC-AUC below quality gate: {roc_auc}"
+          PY
