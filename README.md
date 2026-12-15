@@ -4,6 +4,8 @@
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
+**Live demo:** https://spamshield-t6e1.onrender.com — deployed from this repo on Render's free tier (it may sleep after inactivity and take a few seconds to wake). API docs: https://spamshield-t6e1.onrender.com/docs
+
 A spam/ham classifier for SMS with a REST API, a CLI and a small dashboard. The part I care about most: every prediction comes with the words and signals that caused it, so you can sanity-check the model instead of trusting a score.
 
 The project started as a Flask demo with 132 sample messages. This version retrains on the full UCI SMS Spam Collection, compares three models, tunes the decision threshold out-of-fold, and ships the same pipeline behind the API, CLI and UI.
